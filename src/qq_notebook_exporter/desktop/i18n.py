@@ -27,9 +27,11 @@ _TRANSLATIONS: dict[Language, dict[str, str]] = {
         "sections.activity": "活动",
         "account.not_signed_in": "尚未登录",
         "account.waiting_browser": "等待浏览器登录",
+        "account.switching": "正在清除旧账号登录状态",
         "account.readable": "首屏可读取 {total} 条笔记",
         "account.task_failed": "任务失败",
         "buttons.login": "登录 QQ 邮箱",
+        "buttons.switch_account": "切换账号",
         "buttons.start_export": "开始导出",
         "buttons.open_settings": "打开设置",
         "buttons.open_folder": "打开目录",
@@ -38,6 +40,7 @@ _TRANSLATIONS: dict[Language, dict[str, str]] = {
         "metrics.failed": "失败",
         "current.waiting_start": "等待开始",
         "current.complete_sign_in": "请在 Edge 中完成登录",
+        "current.switch_account": "请在 Edge 中登录另一个 QQ 邮箱账号",
         "current.session_verified": "登录态已验证",
         "current.export_complete": "导出完成",
         "current.task_failed": "任务失败",
@@ -46,6 +49,7 @@ _TRANSLATIONS: dict[Language, dict[str, str]] = {
         "activity.placeholder": "导出记录会显示在这里",
         "progress.processing": "处理中",
         "log.login_opening": "正在打开 QQ 邮箱登录窗口",
+        "log.switch_account_opening": "正在清除旧登录状态并打开账号切换窗口",
         "log.login_required": "请先完成 QQ 邮箱登录",
         "log.export_started": "开始导出到 {path}",
         "log.login_succeeded": "登录成功，首屏可读取 {total} 条笔记",
@@ -109,9 +113,11 @@ _TRANSLATIONS: dict[Language, dict[str, str]] = {
         "sections.activity": "Activity",
         "account.not_signed_in": "Not signed in",
         "account.waiting_browser": "Waiting for browser sign-in",
+        "account.switching": "Clearing the previous account session",
         "account.readable": "{total} notes available on the first page",
         "account.task_failed": "Task failed",
         "buttons.login": "Sign in to QQ Mail",
+        "buttons.switch_account": "Switch account",
         "buttons.start_export": "Start export",
         "buttons.open_settings": "Open settings",
         "buttons.open_folder": "Open folder",
@@ -120,6 +126,7 @@ _TRANSLATIONS: dict[Language, dict[str, str]] = {
         "metrics.failed": "Failed",
         "current.waiting_start": "Ready",
         "current.complete_sign_in": "Complete sign-in in Edge",
+        "current.switch_account": "Sign in with another QQ Mail account in Edge",
         "current.session_verified": "Session verified",
         "current.export_complete": "Export complete",
         "current.task_failed": "Task failed",
@@ -128,6 +135,9 @@ _TRANSLATIONS: dict[Language, dict[str, str]] = {
         "activity.placeholder": "Export activity will appear here",
         "progress.processing": "Processing",
         "log.login_opening": "Opening the QQ Mail sign-in window",
+        "log.switch_account_opening": (
+            "Clearing the previous session and opening account switching"
+        ),
         "log.login_required": "Sign in to QQ Mail first",
         "log.export_started": "Exporting to {path}",
         "log.login_succeeded": "Signed in; {total} notes available on the first page",
@@ -197,6 +207,7 @@ _EN_ERROR_EXACT = {
     "未检测到 QQ 邮箱登录态。请重新执行 login，并完成登录和记事本页面加载。": (
         "No QQ Mail session was found. Sign in again and wait for Notebook to load."
     ),
+    "无法清除 QQ 邮箱登录状态。": "Could not clear the QQ Mail session.",
     "QQ 记事本接口请求失败，可稍后重试。": (
         "The QQ Notebook request failed. Try again later."
     ),

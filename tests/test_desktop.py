@@ -13,6 +13,7 @@ QApplication = qt_widgets.QApplication
 QSettings = qt_core.QSettings
 QColor = qt_gui.QColor
 
+import qq_notebook_exporter.desktop.main_window as main_window_module  # noqa: E402
 from qq_notebook_exporter.config import Settings  # noqa: E402
 from qq_notebook_exporter.desktop.i18n import translate_runtime_message  # noqa: E402
 from qq_notebook_exporter.desktop.icon import app_logo_pixmap, settings_gear_icon  # noqa: E402
@@ -57,6 +58,8 @@ def test_initial_window_state(window) -> None:
     assert not window.windowIcon().isNull()
     assert window.header_status.text() == "未登录"
     assert window.login_button.isEnabled()
+    assert window.switch_account_button.isEnabled()
+    assert window.switch_account_button.text() == "切换账号"
     assert not window.export_button.isEnabled()
     assert window.settings_button.isEnabled()
     assert window.settings_button.text() == ""
@@ -185,6 +188,47 @@ def test_login_progress_and_export_result(window, app) -> None:
     assert "正文缺失" in window.activity_log.toPlainText()
 
 
+def test_switch_account_starts_login_with_session_cleanup(window, monkeypatch) -> None:
+    created_workers = []
+
+    class FakeSignal:
+        @staticmethod
+        def connect(_callback) -> None:
+            pass
+
+    class FakeLoginWorker:
+        succeeded = FakeSignal()
+        failed = FakeSignal()
+        finished = FakeSignal()
+
+        def __init__(self, settings, **kwargs) -> None:
+            self.settings = settings
+            self.options = kwargs
+            created_workers.append(self)
+
+        @staticmethod
+        def isRunning() -> bool:
+            return False
+
+        @staticmethod
+        def start() -> None:
+            pass
+
+    monkeypatch.setattr(main_window_module, "LoginWorker", FakeLoginWorker)
+    window._logged_in = True
+    window._apply_idle_state()
+    assert window.export_button.isEnabled()
+
+    window._switch_account()
+
+    assert created_workers[0].options["switch_account"] is True
+    assert window._logged_in is False
+    assert window.account_state.text() == "正在清除旧账号登录状态"
+    assert "正在清除旧登录状态" in window.activity_log.toPlainText()
+    assert not window.export_button.isEnabled()
+    window._worker = None
+
+
 def test_language_setting_switches_entire_ui_to_english(window) -> None:
     window._set_language("en")
     app = QApplication.instance()
@@ -196,6 +240,7 @@ def test_language_setting_switches_entire_ui_to_english(window) -> None:
     assert window.header_status.text() == "Not signed in"
     assert window.account_state.text() == "Not signed in"
     assert window.login_button.text() == "Sign in to QQ Mail"
+    assert window.switch_account_button.text() == "Switch account"
     assert window.export_button.text() == "Start export"
     assert window.open_directory_button.text() == "Open folder"
     assert window.total_label.text() == "Total"

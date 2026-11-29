@@ -1,11 +1,20 @@
-# QQNoteExporter
+# QQ邮箱记事本导出器（QQNoteExporter）
 
 [![CI](https://github.com/Joseph1237654/QQ-Mail-Notes-Exporter/actions/workflows/ci.yml/badge.svg)](https://github.com/Joseph1237654/QQ-Mail-Notes-Exporter/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Joseph1237654/QQ-Mail-Notes-Exporter?display_name=tag&sort=semver&label=release)](https://github.com/Joseph1237654/QQ-Mail-Notes-Exporter/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-4B5563)](https://github.com/Joseph1237654/QQ-Mail-Notes-Exporter#系统要求)
+[![License](https://img.shields.io/badge/license-MIT-111111)](LICENSE)
 
-面向 Windows 的 QQ 邮箱记事本导出工具。通过用户手动登录的 QQ 邮箱会话，批量读取
-记事本内容，并将每条笔记导出为独立、保留标题的 Word 文档。
+**把 QQ 邮箱记事本批量导出为 Word。** 面向 Windows 的免费开源工具，通过用户手动登录的
+QQ 邮箱会话读取记事本，将每条笔记导出为独立 `.docx`，保留标题、分类、创建时间、修改
+时间、正文图片和常见富文本格式。
 
-当前版本：`v0.1.5`
+如果你正在找“QQ邮箱记事本怎么导出”“QQ邮箱记事本批量导出 Word”或“QQ邮箱旧笔记
+备份”，这个项目就是针对这些需求做的。本项目是第三方工具，与腾讯无关。
+
+![QQ邮箱记事本导出器 Windows 中文界面](docs/images/app-windows-zh.png)
+
+当前版本：`v0.1.6`
 
 中文界面名称：**QQ邮箱记事本导出器**
 
@@ -17,10 +26,10 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| [QQNoteExporter-Setup-0.1.5.exe](release/QQNoteExporter-Setup-0.1.5.exe) | Windows 安装程序 |
-| [QQNoteExporter-Portable-0.1.5.zip](release/QQNoteExporter-Portable-0.1.5.zip) | 免安装便携版 |
+| [QQNoteExporter-Setup-0.1.6.exe](release/QQNoteExporter-Setup-0.1.6.exe) | Windows 安装程序 |
+| [QQNoteExporter-Portable-0.1.6.zip](release/QQNoteExporter-Portable-0.1.6.zip) | 免安装便携版 |
 | [SHA256SUMS.txt](release/SHA256SUMS.txt) | 发布文件校验值 |
-| [发布说明](release/README.md) | 0.1.5 更新、签名和隐私说明 |
+| [发布说明](release/README.md) | 0.1.6 更新、签名和隐私说明 |
 
 安装版默认安装到当前用户目录，不需要管理员权限：
 
@@ -44,7 +53,7 @@ SmartScreen 仍可能显示“未知发布者”。
 可以校验下载文件：
 
 ```powershell
-Get-FileHash .\QQNoteExporter-Setup-0.1.5.exe -Algorithm SHA256
+Get-FileHash .\QQNoteExporter-Setup-0.1.6.exe -Algorithm SHA256
 ```
 
 校验结果应与 [SHA256SUMS.txt](release/SHA256SUMS.txt) 中的值一致。
@@ -53,6 +62,7 @@ Get-FileHash .\QQNoteExporter-Setup-0.1.5.exe -Algorithm SHA256
 
 - 手动登录 QQ 邮箱，程序不接收或保存 QQ 密码。
 - 使用持久化 Edge 浏览器配置复用登录会话。
+- 支持主动切换账号；切换时先清除旧账号的 QQ 邮箱会话。
 - 分页读取记事本列表，并按笔记 ID 去重。
 - 每条笔记生成一个独立 `.docx` 文件。
 - 原始标题同时保留在文件名和 Word 一级标题中。
@@ -72,9 +82,10 @@ Get-FileHash .\QQNoteExporter-Setup-0.1.5.exe -Algorithm SHA256
 1. 启动 `QQNoteExporter.exe`。
 2. 点击“登录 QQ 邮箱”。
 3. 在弹出的 Edge 窗口中完成登录，并进入记事本。
-4. 打开左下角设置，选择 Word 导出目录和界面语言。
-5. 返回主界面，点击“开始导出”。
-6. 在活动日志中查看成功、跳过和失败情况。
+4. 如需更换账号，点击“切换账号”，再在 Edge 中登录另一个 QQ 邮箱账号。
+5. 打开左下角设置，选择 Word 导出目录和界面语言。
+6. 返回主界面，点击“开始导出”。
+7. 在活动日志中查看成功、跳过和失败情况。
 
 语言切换会立即应用到主窗口、设置窗口、提示框和常见运行错误。语言选择会在下次启动时
 继续生效。
@@ -113,6 +124,12 @@ qq-notebook-export login
 请在弹出的 Edge 窗口中完成登录并进入记事本。程序会验证 `sid` 是否真正可用于记事本
 接口，并显示当前可读取的笔记数量。
 
+需要更换账号时，使用显式切换命令。它会先清除旧账号的登录态，再打开登录页：
+
+```powershell
+qq-notebook-export login --switch-account
+```
+
 批量导出：
 
 ```powershell
@@ -131,6 +148,7 @@ qq-notebook-export export --profile D:\qq-mail-profile
 | --- | --- |
 | `qq-notebook-export doctor` | 检查 Python、依赖、Edge 和目录配置 |
 | `qq-notebook-export login` | 打开持久化 Edge 并保存登录态 |
+| `qq-notebook-export login --switch-account` | 清除旧登录态并切换到其他账号 |
 | `qq-notebook-export export` | 读取记事本并逐条导出 Word |
 | `qq-notebook-desktop` | 启动 Windows 桌面版 |
 
@@ -182,6 +200,11 @@ Windows 非法字符会被替换，同名笔记由笔记 ID 区分。空标题�
 2. 确认 Edge 窗口已经完成登录。
 3. 确认已经进入 QQ 邮箱记事本页面。
 4. 保持页面打开，等待程序检测并验证 `sid`。
+
+### 登录后仍然是旧账号
+
+点击主界面的“切换账号”，程序会清除 QQ 邮箱相关的 Cookie 和站点存储，然后重新打开
+登录页。命令行用户可执行 `qq-notebook-export login --switch-account`。
 
 ### 遇到 `ret=-20003`
 
@@ -275,10 +298,25 @@ python scripts\build_windows.py --installer
 - 当前桌面的任务取消和断点续传尚未实现。
 - 自签名发布文件不会消除 SmartScreen 的未知发布者提示。
 
+## 分享给需要的人
+
+如果这个工具确实解决了你的问题，最有帮助的传播方式是在有人明确询问“QQ邮箱记事本
+怎么导出”时，先回答他的具体问题，再附上仓库地址。
+
+- 在 GitHub 点 Star，方便其他用户判断项目是否仍有人使用。
+- 在知乎、小红书、贴吧或技术社区分享时，写清楚 Windows、手动登录和 SmartScreen
+  提示等适用条件。
+- 遇到失败时提供系统版本、错误文字和复现场景，不要上传账号、Cookie、笔记原文或
+  导出文件。
+
+可复制的平台文案、GitHub 仓库简介和发布清单见
+[推广与分发指南](docs/promotion.md)。
+
 ## 更多文档
 
 - [架构设计](docs/architecture.md)
 - [Windows 打包](docs/packaging.md)
 - [迭代路线](docs/roadmap.md)
+- [推广与分发指南](docs/promotion.md)
 - [贡献指南](CONTRIBUTING.md)
 - [许可证](LICENSE)

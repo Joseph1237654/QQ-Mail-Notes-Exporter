@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from qq_notebook_exporter.browser import (
+    QQMAIL_STORAGE_ORIGINS,
     BrowserSession,
     find_sid_candidates_in_cookies,
     find_sid_candidates_in_url,
@@ -10,7 +11,11 @@ from qq_notebook_exporter.browser import (
     find_sid_in_url,
     wait_for_valid_sid,
 )
-from qq_notebook_exporter.errors import AuthenticationRequiredError, QQMailTransportError
+from qq_notebook_exporter.errors import (
+    AuthenticationRequiredError,
+    BrowserLaunchError,
+    QQMailTransportError,
+)
 
 
 def test_find_sid_in_url_query_and_fragment() -> None:
@@ -84,6 +89,74 @@ def test_wait_for_valid_sid_raises_after_timeout() -> None:
             validate_sid=lambda _: None,
             timeout_seconds=0,
         )
+
+
+def test_clear_login_state_removes_cookies_and_qqmail_storage(tmp_path) -> None:
+    visited: list[str] = []
+    storage_calls: list[tuple[str, dict]] = []
+
+    class Page:
+        @staticmethod
+        def goto(url: str, **kwargs) -> None:
+            visited.append(url)
+
+    class CDPSession:
+        @staticmethod
+        def send(method: str, params: dict) -> None:
+            storage_calls.append((method, params))
+
+        @staticmethod
+        def detach() -> None:
+            pass
+
+    page = Page()
+
+    class Context:
+        pages = [page]
+        cleared = False
+
+        def clear_cookies(self) -> None:
+            self.cleared = True
+
+        @staticmethod
+        def new_cdp_session(_page) -> CDPSession:
+            return CDPSession()
+
+    context = Context()
+    session = BrowserSession(tmp_path)
+    session._context = context
+    session.page = page
+
+    session.clear_login_state()
+
+    assert context.cleared
+    assert visited == ["about:blank"]
+    assert {params["origin"] for _, params in storage_calls} == set(
+        QQMAIL_STORAGE_ORIGINS
+    )
+    assert all(method == "Storage.clearDataForOrigin" for method, _ in storage_calls)
+    assert all(params["storageTypes"] == "all" for _, params in storage_calls)
+
+
+def test_clear_login_state_reports_cookie_failure(tmp_path) -> None:
+    class Page:
+        @staticmethod
+        def goto(_url: str, **_kwargs) -> None:
+            pass
+
+    class Context:
+        pages = [Page()]
+
+        @staticmethod
+        def clear_cookies() -> None:
+            raise RuntimeError("profile is locked")
+
+    session = BrowserSession(tmp_path)
+    session._context = Context()
+    session.page = Context.pages[0]
+
+    with pytest.raises(BrowserLaunchError, match="无法清除"):
+        session.clear_login_state()
 
 
 def test_fetch_binary_uses_context_request_and_preserves_body(tmp_path) -> None:
