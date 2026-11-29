@@ -135,6 +135,11 @@ class MainWindow(QMainWindow):
         self.login_button.clicked.connect(self._start_login)
         layout.addWidget(self.login_button)
 
+        self.switch_account_button = QPushButton(self._t("buttons.switch_account"))
+        self.switch_account_button.setObjectName("Ghost")
+        self.switch_account_button.clicked.connect(self._switch_account)
+        layout.addWidget(self.switch_account_button)
+
         layout.addWidget(_rule())
         self.export_label = QLabel(self._t("sections.export"))
         self.export_label.setObjectName("SectionLabel")
@@ -234,14 +239,31 @@ class MainWindow(QMainWindow):
         return value, label
 
     def _start_login(self) -> None:
+        self._start_login_flow(switch_account=False)
+
+    def _switch_account(self) -> None:
+        self._start_login_flow(switch_account=True)
+
+    def _start_login_flow(self, *, switch_account: bool) -> None:
         if self._worker is not None and self._worker.isRunning():
             return
+        if switch_account:
+            self._logged_in = False
         self._set_busy("header.waiting_login")
-        self._set_account_state("account.waiting_browser")
-        self._set_current_item("current.complete_sign_in")
-        self._append_log(self._t("log.login_opening"))
+        if switch_account:
+            self._set_account_state("account.switching")
+            self._set_current_item("current.switch_account")
+            self._append_log(self._t("log.switch_account_opening"))
+        else:
+            self._set_account_state("account.waiting_browser")
+            self._set_current_item("current.complete_sign_in")
+            self._append_log(self._t("log.login_opening"))
 
-        worker = LoginWorker(self.settings, self)
+        worker = LoginWorker(
+            self.settings,
+            switch_account=switch_account,
+            parent=self,
+        )
         worker.succeeded.connect(self._login_succeeded)
         worker.failed.connect(self._task_failed)
         worker.finished.connect(self._worker_finished)
@@ -353,6 +375,7 @@ class MainWindow(QMainWindow):
     def _set_busy(self, status_key: str) -> None:
         self._set_header_status(status_key)
         self.login_button.setEnabled(False)
+        self.switch_account_button.setEnabled(False)
         self.export_button.setEnabled(False)
         self.settings_button.setEnabled(False)
         self.progress_bar.setRange(0, 0)
@@ -362,6 +385,7 @@ class MainWindow(QMainWindow):
         if self._worker is not None and self._worker.isRunning():
             return
         self.login_button.setEnabled(True)
+        self.switch_account_button.setEnabled(True)
         self.export_button.setEnabled(self._logged_in)
         self.settings_button.setEnabled(True)
         self.progress_bar.setRange(0, 100)
@@ -419,6 +443,7 @@ class MainWindow(QMainWindow):
         self.exported_label.setText(self._t("metrics.exported"))
         self.failed_label.setText(self._t("metrics.failed"))
         self.login_button.setText(self._t("buttons.login"))
+        self.switch_account_button.setText(self._t("buttons.switch_account"))
         self.export_button.setText(self._t("buttons.start_export"))
         self.open_directory_button.setText(self._t("buttons.open_folder"))
         self.settings_button.setAccessibleName(self._t("buttons.open_settings"))

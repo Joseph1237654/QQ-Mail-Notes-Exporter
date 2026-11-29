@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import time
 from collections.abc import Callable, Iterable, Mapping
@@ -16,6 +17,13 @@ from qq_notebook_exporter.errors import (
 
 LOGIN_URL = "https://mail.qq.com/"
 WEBNOTE_ORIGIN = "https://wx.mail.qq.com"
+QQMAIL_STORAGE_ORIGINS = (
+    "https://mail.qq.com",
+    "https://wx.mail.qq.com",
+    "https://ptlogin2.qq.com",
+    "https://xui.ptlogin2.qq.com",
+    "https://ssl.ptlogin2.qq.com",
+)
 
 
 def find_sid_in_url(url: str) -> str | None:
@@ -204,6 +212,46 @@ class BrowserSession:
             self.page.goto(url, wait_until="domcontentloaded", timeout=self.timeout_ms)
         except Exception as exc:
             raise BrowserLaunchError(f"无法打开页面: {url}") from exc
+
+    def clear_login_state(self) -> None:
+        """Remove the current QQ Mail session from the persistent profile."""
+        if self._context is None or self.page is None:
+            raise BrowserLaunchError("浏览器页面尚未初始化。")
+
+        # Stop existing mail pages from restoring cookies while the profile is
+        # being cleared.
+        for page in list(self._context.pages):
+            with contextlib.suppress(Exception):
+                page.goto(
+                    "about:blank",
+                    wait_until="commit",
+                    timeout=min(self.timeout_ms, 5_000),
+                )
+
+        try:
+            self._context.clear_cookies()
+        except Exception as exc:
+            raise BrowserLaunchError("无法清除 QQ 邮箱登录状态。") from exc
+
+        try:
+            cdp = self._context.new_cdp_session(self.page)
+        except Exception:
+            return
+
+        try:
+            for origin in QQMAIL_STORAGE_ORIGINS:
+                try:
+                    cdp.send(
+                        "Storage.clearDataForOrigin",
+                        {"origin": origin, "storageTypes": "all"},
+                    )
+                except Exception:
+                    # Cookie removal is sufficient for authentication. Origin
+                    # cleanup is best-effort across Edge versions.
+                    continue
+        finally:
+            with contextlib.suppress(Exception):
+                cdp.detach()
 
     def find_sid(self) -> str | None:
         candidates = self.find_sids()

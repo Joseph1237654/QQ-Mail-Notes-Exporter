@@ -33,6 +33,11 @@ def build_parser() -> argparse.ArgumentParser:
     login = subparsers.add_parser("login", help="打开浏览器并保存 QQ 邮箱登录态")
     _add_browser_options(login)
     login.add_argument("--timeout", type=int, default=None, help="登录等待秒数，默认 600")
+    login.add_argument(
+        "--switch-account",
+        action="store_true",
+        help="清除当前登录态，重新登录并切换到其他账号",
+    )
 
     export = subparsers.add_parser("export", help="批量导出为 Word 文档")
     _add_browser_options(export)
@@ -95,6 +100,9 @@ def _run_login(args: argparse.Namespace, settings: Settings) -> int:
         headless=False,
         timeout_ms=settings.page_timeout_ms,
     ) as session:
+        if args.switch_account:
+            print("正在清除当前 QQ 邮箱登录状态...")
+            session.clear_login_state()
         session.goto(LOGIN_URL)
 
         def validate_sid(sid: str) -> None:

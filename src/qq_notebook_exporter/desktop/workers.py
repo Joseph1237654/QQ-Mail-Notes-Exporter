@@ -15,9 +15,16 @@ class LoginWorker(QThread):
     succeeded = Signal(int)
     failed = Signal(str)
 
-    def __init__(self, settings: Settings, parent=None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        parent=None,
+        *,
+        switch_account: bool = False,
+    ) -> None:
         super().__init__(parent)
         self.settings = settings
+        self.switch_account = switch_account
 
     def run(self) -> None:
         try:
@@ -28,6 +35,8 @@ class LoginWorker(QThread):
                 headless=False,
                 timeout_ms=self.settings.page_timeout_ms,
             ) as session:
+                if self.switch_account:
+                    session.clear_login_state()
                 session.goto(LOGIN_URL)
 
                 def validate_sid(sid: str) -> None:

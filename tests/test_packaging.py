@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
+
+from qq_notebook_exporter import __version__
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VERIFIER_PATH = REPO_ROOT / "packaging" / "verify_release.py"
@@ -92,6 +95,18 @@ def test_installer_always_allows_install_directory_selection() -> None:
 
     assert "DisableDirPage=no" in content
     assert "DefaultDirName={localappdata}\\Programs\\QQNoteExporter" in content
+
+
+def test_release_version_metadata_is_consistent() -> None:
+    metadata = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    version = metadata["project"]["version"]
+    version_info = (REPO_ROOT / "packaging" / "version_info.txt").read_text(encoding="utf-8")
+    installer = INSTALLER_PATH.read_text(encoding="utf-8")
+
+    assert __version__ == version
+    assert f"filevers=({version.replace('.', ', ')}, 0)" in version_info
+    assert f"StringStruct('FileVersion', '{version}')" in version_info
+    assert f'#define AppVersion "{version}"' in installer
 
 
 def _build_release_tree(tmp_path: Path) -> Path:
