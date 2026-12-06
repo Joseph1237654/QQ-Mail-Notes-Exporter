@@ -2,14 +2,20 @@ import base64
 import struct
 import zlib
 from datetime import UTC, datetime
+from io import BytesIO
 from pathlib import Path
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
 import pytest
 from docx import Document
+from PIL import Image as PillowImage
 
-from qq_notebook_exporter.docx_exporter import WORD_NS, DocxExporter
+from qq_notebook_exporter.docx_exporter import (
+    WORD_NS,
+    DocxExporter,
+    _strip_jpeg_exif_for_docx,
+)
 from qq_notebook_exporter.errors import ExportError
 from qq_notebook_exporter.filenames import build_note_filename
 from qq_notebook_exporter.models import Note
@@ -262,6 +268,48 @@ def test_export_falls_back_to_next_image_source(tmp_path) -> None:
     assert len(document.inline_shapes) == 1
 
 
+def test_export_falls_back_when_loaded_image_cannot_be_rendered(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    unusable_blob = b"recognized-but-not-renderable"
+    image_bytes = _png_bytes(12, 9)
+    requested_urls: list[str] = []
+
+    def fetch_image(url: str) -> bytes:
+        requested_urls.append(url)
+        if url.endswith("broken-render.png"):
+            return unusable_blob
+        return image_bytes
+
+    from qq_notebook_exporter import docx_exporter
+
+    original_add_inline_picture = docx_exporter._add_inline_picture
+
+    def add_inline_picture(paragraph, blob: bytes) -> None:
+        if blob == unusable_blob:
+            raise ExportError("图片无法写入 Word 文档")
+        original_add_inline_picture(paragraph, blob)
+
+    monkeypatch.setattr(docx_exporter, "_add_inline_picture", add_inline_picture)
+    note = Note(
+        note_id="_11c",
+        subject="图片渲染回退",
+        content=(
+            '<img data-original="https://cdn.example.test/broken-render.png" '
+            'src="https://cdn.example.test/working.png">'
+        ),
+    )
+
+    outcome = DocxExporter(fetch_image).export_note(note, tmp_path)
+
+    assert requested_urls == [
+        "https://cdn.example.test/broken-render.png",
+        "https://cdn.example.test/working.png",
+    ]
+    assert len(Document(outcome.path).inline_shapes) == 1
+
+
 def test_export_recovers_jpeg_with_invalid_exif_metadata(tmp_path) -> None:
     image_bytes = (Path(__file__).parent / "fixtures" / "jpeg_invalid_exif.jpg").read_bytes()
     encoded = base64.b64encode(image_bytes).decode("ascii")
@@ -284,6 +332,70 @@ def test_export_recovers_jpeg_with_invalid_exif_metadata(tmp_path) -> None:
     assert media[6:10] == b"JFIF"
     assert b"Exif\x00\x00" not in media[:32]
     assert media.endswith(image_bytes[image_bytes.index(b"\xff\xda") :])
+
+
+def test_export_handles_jpeg_with_zero_dpi_metadata(tmp_path) -> None:
+    image_bytes = _jpeg_with_zero_dpi()
+    encoded = base64.b64encode(image_bytes).decode("ascii")
+    note = Note(
+        note_id="_11d",
+        subject="零 DPI 图片",
+        content=f'<img src="data:image/jpeg;base64,{encoded}">',
+    )
+
+    outcome = DocxExporter().export_note(note, tmp_path)
+
+    document = Document(outcome.path)
+    assert len(document.inline_shapes) == 1
+    shape = document.inline_shapes[0]
+    assert shape.width.mm <= 162.1
+    assert shape.height.mm <= 253.1
+
+
+def test_export_converts_unsupported_webp_with_transparency(tmp_path) -> None:
+    source = PillowImage.new("RGBA", (32, 20), (24, 96, 180, 128))
+    encoded_source = BytesIO()
+    source.save(encoded_source, format="WEBP", lossless=True)
+    image_bytes = encoded_source.getvalue()
+    assert image_bytes[8:12] == b"WEBP"
+    encoded = base64.b64encode(image_bytes).decode("ascii")
+    note = Note(
+        note_id="_11e",
+        subject="WebP 图片",
+        content=f'<img src="data:image/webp;base64,{encoded}">',
+    )
+
+    outcome = DocxExporter().export_note(note, tmp_path)
+
+    assert len(Document(outcome.path).inline_shapes) == 1
+    with ZipFile(outcome.path) as package:
+        media_name = next(
+            name for name in package.namelist() if name.startswith("word/media/")
+        )
+        assert media_name.endswith(".png")
+        assert package.read(media_name).startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_export_converts_unsupported_webp_photo_to_jpeg(tmp_path) -> None:
+    source = PillowImage.new("RGB", (48, 36), (180, 80, 40))
+    encoded_source = BytesIO()
+    source.save(encoded_source, format="WEBP", quality=90)
+    encoded = base64.b64encode(encoded_source.getvalue()).decode("ascii")
+    note = Note(
+        note_id="_11f",
+        subject="WebP 照片",
+        content=f'<img src="data:image/webp;base64,{encoded}">',
+    )
+
+    outcome = DocxExporter().export_note(note, tmp_path)
+
+    assert len(Document(outcome.path).inline_shapes) == 1
+    with ZipFile(outcome.path) as package:
+        media_name = next(
+            name for name in package.namelist() if name.startswith("word/media/")
+        )
+        assert media_name.endswith(".jpg")
+        assert package.read(media_name).startswith(b"\xff\xd8")
 
 
 def test_export_scales_large_image_to_page_without_changing_aspect_ratio(tmp_path) -> None:
@@ -334,6 +446,19 @@ def _png_bytes(width: int, height: int) -> bytes:
         + chunk(b"IHDR", header)
         + chunk(b"IDAT", zlib.compress(rows))
         + chunk(b"IEND", b"")
+    )
+
+
+def _jpeg_with_zero_dpi() -> bytes:
+    source = (Path(__file__).parent / "fixtures" / "jpeg_invalid_exif.jpg").read_bytes()
+    image_bytes = _strip_jpeg_exif_for_docx(source)
+    assert image_bytes is not None
+
+    density_offset = image_bytes.index(b"JFIF\x00") + 8
+    return (
+        image_bytes[:density_offset]
+        + b"\x00\x00\x00\x00"
+        + image_bytes[density_offset + 4 :]
     )
 
 

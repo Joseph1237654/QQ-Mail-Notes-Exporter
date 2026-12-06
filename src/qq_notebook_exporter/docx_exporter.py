@@ -20,6 +20,8 @@ from docx.image.image import Image as DocxImage
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Mm, Pt
+from PIL import Image as PillowImage
+from PIL import ImageOps
 
 from qq_notebook_exporter.errors import ExportError
 from qq_notebook_exporter.filenames import build_note_filename
@@ -48,6 +50,8 @@ WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 MARKUP_COMPATIBILITY_NS = "http://schemas.openxmlformats.org/markup-compatibility/2006"
 MARKDOWN_LINK = re.compile(r"^!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?\s*\)$")
 JFIF_APP0 = b"\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+FALLBACK_IMAGE_DPI = 96
+EMU_PER_INCH = 914_400
 ImageFetcher = Callable[[str], bytes]
 ImageLoader = Callable[[str], bytes]
 
@@ -101,7 +105,8 @@ class DocxExporter:
             raise
         except Exception as exc:
             temp_path.unlink(missing_ok=True)
-            raise ExportError(f"写入 Word 文件失败: {path}") from exc
+            detail = str(exc) or exc.__class__.__name__
+            raise ExportError(f"写入 Word 文件失败: {path}: {detail}") from exc
 
         return ExportOutcome(path=path, created=True)
 
@@ -319,10 +324,10 @@ def _append_inline(
         for source in sources:
             try:
                 blob = image_loader(source)
+                _add_inline_picture(paragraph, blob)
             except ExportError as exc:
                 last_error = exc
                 continue
-            _add_inline_picture(paragraph, blob)
             return
         if last_error is not None:
             raise last_error
@@ -391,18 +396,58 @@ def _normalize_image_source(value: str) -> str:
 
 
 def _docx_compatible_image(blob: bytes) -> bytes:
+    last_error: Exception | None = None
+
     try:
-        DocxImage.from_blob(blob)
+        _validate_docx_image(blob)
         return blob
-    except Exception:
-        sanitized = _strip_jpeg_exif_for_docx(blob)
-        if sanitized is None:
-            raise
+    except Exception as exc:
+        last_error = exc
+
+    sanitized = _strip_jpeg_exif_for_docx(blob)
+    if sanitized is not None:
         try:
-            DocxImage.from_blob(sanitized)
-        except Exception:
-            raise
-        return sanitized
+            _validate_docx_image(sanitized)
+            return sanitized
+        except Exception as exc:
+            last_error = exc
+
+    try:
+        converted = _transcode_image_for_docx(blob)
+        _validate_docx_image(converted)
+        return converted
+    except Exception as exc:
+        if last_error is not None:
+            raise last_error from exc
+        raise
+
+
+def _validate_docx_image(blob: bytes) -> None:
+    image = DocxImage.from_blob(blob)
+    width, height = _natural_image_dimensions(image)
+    if width <= 0 or height <= 0:
+        raise ValueError("image has invalid pixel dimensions")
+
+
+def _transcode_image_for_docx(blob: bytes) -> bytes:
+    """Convert browser-friendly formats such as WebP into a Word-supported format."""
+    with PillowImage.open(BytesIO(blob)) as source:
+        source.seek(0)
+        image = ImageOps.exif_transpose(source)
+        has_alpha = image.mode in {"RGBA", "LA", "PA"} or "transparency" in image.info
+        output = BytesIO()
+        dpi = (FALLBACK_IMAGE_DPI, FALLBACK_IMAGE_DPI)
+        if has_alpha:
+            image.convert("RGBA").save(output, format="PNG", dpi=dpi)
+        else:
+            image.convert("RGB").save(
+                output,
+                format="JPEG",
+                quality=95,
+                subsampling=0,
+                dpi=dpi,
+            )
+    return output.getvalue()
 
 
 def _strip_jpeg_exif_for_docx(blob: bytes) -> bytes | None:
@@ -454,12 +499,18 @@ def _strip_jpeg_exif_for_docx(blob: bytes) -> bytes | None:
 
 
 def _add_inline_picture(paragraph: Any, blob: bytes) -> None:
-    image = DocxImage.from_blob(blob)
+    try:
+        image = DocxImage.from_blob(blob)
+        natural_width, natural_height = _natural_image_dimensions(image)
+    except Exception as exc:
+        raise ExportError("图片尺寸解析失败") from exc
+
+    if natural_width <= 0 or natural_height <= 0:
+        raise ExportError("图片像素尺寸无效")
+
     section = paragraph.part.document.sections[-1]
     max_width = int(section.page_width - section.left_margin - section.right_margin)
     max_height = int(section.page_height - section.top_margin - section.bottom_margin)
-    natural_width = int(image.width)
-    natural_height = int(image.height)
 
     width = natural_width
     height = natural_height
@@ -472,11 +523,23 @@ def _add_inline_picture(paragraph: Any, blob: bytes) -> None:
         width = max(1, int(natural_width * scale))
         height = max(1, int(natural_height * scale))
 
-    paragraph.add_run().add_picture(
-        BytesIO(blob),
-        width=width or None,
-        height=height or None,
-    )
+    try:
+        paragraph.add_run().add_picture(
+            BytesIO(blob),
+            width=width,
+            height=height,
+        )
+    except Exception as exc:
+        raise ExportError("图片无法写入 Word 文档") from exc
+
+
+def _natural_image_dimensions(image: DocxImage) -> tuple[int, int]:
+    """Return native EMU dimensions, tolerating image metadata with zero DPI."""
+    horz_dpi = image.horz_dpi if image.horz_dpi > 0 else FALLBACK_IMAGE_DPI
+    vert_dpi = image.vert_dpi if image.vert_dpi > 0 else FALLBACK_IMAGE_DPI
+    width = round(image.px_width * EMU_PER_INCH / horz_dpi) if image.px_width > 0 else 0
+    height = round(image.px_height * EMU_PER_INCH / vert_dpi) if image.px_height > 0 else 0
+    return width, height
 
 
 def _create_list_numbering(document: DocumentType, *, ordered: bool) -> int:
