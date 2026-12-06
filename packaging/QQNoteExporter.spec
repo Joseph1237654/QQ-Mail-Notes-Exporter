@@ -22,6 +22,12 @@ hiddenimports = [
     *playwright_hidden,
     *docx_hidden,
 ]
+KEPT_QT_TRANSLATIONS = {
+    "qt_zh_cn.qm",
+    "qt_en.qm",
+    "qtbase_zh_cn.qm",
+    "qtbase_en.qm",
+}
 
 a = Analysis(
     [str(ROOT / "src" / "qq_notebook_exporter" / "desktop" / "app.py")],
@@ -35,6 +41,23 @@ a = Analysis(
     excludes=["pytest", "ruff", "tests"],
     noarchive=False,
 )
+
+
+def keep_qt_translation(entry):
+    normalized = "/" + entry[0].replace("\\", "/").casefold()
+    if "/pyside6/translations/" in normalized:
+        return Path(entry[0]).name.casefold() in KEPT_QT_TRANSLATIONS
+    return True
+
+
+a.datas = [entry for entry in a.datas if keep_qt_translation(entry)]
+a.binaries = [entry for entry in a.binaries if keep_qt_translation(entry)]
+# The optional AVIF codec adds ~8 MB to the portable package. WebP remains enabled.
+a.binaries = [
+    entry
+    for entry in a.binaries
+    if not Path(entry[0]).name.casefold().startswith("_avif.")
+]
 external_icu_names = {"icudt78.dll", "icuuc.dll"}
 a.binaries = [
     entry

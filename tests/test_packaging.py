@@ -12,6 +12,7 @@ from qq_notebook_exporter import __version__
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VERIFIER_PATH = REPO_ROOT / "packaging" / "verify_release.py"
 INSTALLER_PATH = REPO_ROOT / "packaging" / "installer.iss"
+SPEC_PATH = REPO_ROOT / "packaging" / "QQNoteExporter.spec"
 
 
 def _load_verifier():
@@ -107,6 +108,22 @@ def test_release_version_metadata_is_consistent() -> None:
     assert f"filevers=({version.replace('.', ', ')}, 0)" in version_info
     assert f"StringStruct('FileVersion', '{version}')" in version_info
     assert f'#define AppVersion "{version}"' in installer
+
+
+def test_packaging_spec_limits_qt_translations_to_chinese_and_english() -> None:
+    content = SPEC_PATH.read_text(encoding="utf-8")
+
+    assert "KEPT_QT_TRANSLATIONS" in content
+    assert '"qt_zh_cn.qm"' in content
+    assert '"qt_en.qm"' in content
+    assert '"qtbase_zh_cn.qm"' in content
+    assert '"qtbase_en.qm"' in content
+
+
+def test_packaging_spec_excludes_optional_avif_codec() -> None:
+    content = SPEC_PATH.read_text(encoding="utf-8")
+
+    assert 'startswith("_avif.")' in content
 
 
 def _build_release_tree(tmp_path: Path) -> Path:
