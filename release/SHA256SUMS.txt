@@ -1,3 +1,5 @@
+73ce7bbdae6e09cb4253af02a158d1589d655064007d72c42d4496a6c06fc4ec  QQNoteExporter-Setup-0.1.7.exe
+9f88dd9f1e27db6f0d4f4eb5db137ee2b1154a2d341ec83a318f4896d283c8c3  QQNoteExporter-Portable-0.1.7.zip
 a291cf21b6edaa7b4c8a98720f5614e43a4156de1e619e12f96a78682d60bfaa  QQNoteExporter-Setup-0.1.6.exe
 44e7dbd66be9fb71187ea27e12c97053d37d1bcd9a1e4ef2082f5dc6b04f20e0  QQNoteExporter-Portable-0.1.6.zip
 edfe6dedb533bbb2e9b605fe804348e0fc619a6bce3a15d0144ff3074b214d16  QQNoteExporter-Setup-0.1.5.exe
