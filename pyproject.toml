@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "qq-mail-notebook-exporter"
-version = "0.1.6"
+version = "0.1.7"
 description = "Export QQ Mail notebook entries to individual Word documents on Windows. QQ邮箱记事本批量导出为 Word。"
 readme = "README.md"
 requires-python = ">=3.11"
