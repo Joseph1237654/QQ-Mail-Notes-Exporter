@@ -14,7 +14,7 @@ QQ 邮箱会话读取记事本，将每条笔记导出为独立 `.docx`，保留
 
 ![QQ邮箱记事本导出器 Windows 中文界面](docs/images/app-windows-zh.png)
 
-当前版本：`v0.1.6`
+当前版本：`v0.1.7`
 
 中文界面名称：**QQ邮箱记事本导出器**
 
@@ -26,10 +26,10 @@ QQ 邮箱会话读取记事本，将每条笔记导出为独立 `.docx`，保留
 
 | 文件 | 用途 |
 | --- | --- |
-| [QQNoteExporter-Setup-0.1.6.exe](release/QQNoteExporter-Setup-0.1.6.exe) | Windows 安装程序 |
-| [QQNoteExporter-Portable-0.1.6.zip](release/QQNoteExporter-Portable-0.1.6.zip) | 免安装便携版 |
+| [QQNoteExporter-Setup-0.1.7.exe](https://github.com/Joseph1237654/QQ-Mail-Notes-Exporter/releases/download/v0.1.7/QQNoteExporter-Setup-0.1.7.exe) | Windows 安装程序 |
+| [QQNoteExporter-Portable-0.1.7.zip](https://github.com/Joseph1237654/QQ-Mail-Notes-Exporter/releases/download/v0.1.7/QQNoteExporter-Portable-0.1.7.zip) | 免安装便携版 |
 | [SHA256SUMS.txt](release/SHA256SUMS.txt) | 发布文件校验值 |
-| [发布说明](release/README.md) | 0.1.6 更新、签名和隐私说明 |
+| [发布说明](release/README.md) | 0.1.7 更新、签名和隐私说明 |
 
 安装版默认安装到当前用户目录，不需要管理员权限：
 
@@ -53,7 +53,7 @@ SmartScreen 仍可能显示“未知发布者”。
 可以校验下载文件：
 
 ```powershell
-Get-FileHash .\QQNoteExporter-Setup-0.1.6.exe -Algorithm SHA256
+Get-FileHash .\QQNoteExporter-Setup-0.1.7.exe -Algorithm SHA256
 ```
 
 校验结果应与 [SHA256SUMS.txt](release/SHA256SUMS.txt) 中的值一致。
@@ -179,6 +179,7 @@ Windows 非法字符会被替换，同名笔记由笔记 ID 区分。空标题�
 - JPEG 的异常 EXIF 导致 Word 库无法识别时，仅移除 APP1 元数据并补标准 JFIF 头。
 - WebP 等浏览器格式在 Word 库不支持时转换为 PNG 或 JPEG，再嵌入文档。
 - 图片下载或解析失败时，整条笔记会明确失败，不会静默替换为占位文字。
+- 发布包只保留中英文 Qt 翻译，并移除未纳入依赖的可选 AVIF 解码插件。
 
 ## 隐私与安全
 
